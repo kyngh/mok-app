@@ -15,6 +15,9 @@
 :root{color-scheme:light dark;--bg:light-dark(#f4f3ef,#161816);--card:light-dark(#fff,#222523);--ink:light-dark(#1d1d1b,#ecebe6);--sub:light-dark(#62615c,#a7a69f);--line:light-dark(#e1dfd8,#363936);--acc:light-dark(#2f5d50,#8cc3b0);--accink:light-dark(#fff,#10201b);--tint:light-dark(#e8f1ed,#26332f);--warn:light-dark(#b3261e,#f2a199);--warnbg:light-dark(#fbe9e7,#3a2422)}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
+html{touch-action:manipulation;-webkit-text-size-adjust:100%}
+button,a,.pad,.lock{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.lock{user-select:none}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Noto Sans KR","Noto Sans CJK KR","Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;overflow-x:clip}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
