@@ -76,6 +76,15 @@ textarea,.inp{width:100%;border:1px solid var(--line);border-radius:12px;padding
 .bar .tr{height:12px;border-radius:99px;background:var(--bg);overflow:hidden}.bar .tr i{display:block;height:100%;border-radius:99px;background:var(--acc)}
 .bar .c{text-align:right;font-variant-numeric:tabular-nums;font-weight:700}
 .mini{background:var(--card);border-radius:14px;padding:4px 14px}.mini .pp:first-child{border-top:0}
+.cal{background:var(--card);border-radius:14px;padding:10px 10px 12px}
+.calh{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}.calh b{font-size:17px}
+.calg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;text-align:center}
+.cw{font-size:12px;color:var(--sub);padding:4px 0}.cw:first-child{color:var(--warn)}
+.cd{border:0;background:none;border-radius:10px;min-height:54px;padding:4px 1px;display:flex;flex-direction:column;align-items:center;gap:1px}
+.cd b{font-size:15px;font-weight:500}.cd i{display:flex;gap:2px;height:6px}.cd em{width:5px;height:5px;border-radius:50%;background:var(--acc)}
+.cd small{font-size:10px;line-height:1.2;color:var(--sub);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cd.today b{color:var(--acc);font-weight:700}.cd.sel{background:var(--tint)}
+.calx{border-top:1px solid var(--line);margin-top:8px;padding-top:8px}.calx .pp:first-of-type{border-top:0}
 .lock{position:fixed;inset:0;z-index:20;background:var(--acc);color:var(--accink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center}
 .lock h2{margin:0;font-size:26px}.lock p{margin:0}.dots{display:flex;gap:14px}.dots i{width:16px;height:16px;border-radius:50%;border:2px solid currentColor}.dots i.f{background:currentColor}
 .pad{display:grid;grid-template-columns:repeat(3,72px);gap:12px}.pad button{height:72px;border-radius:50%;border:0;background:rgb(255 255 255/.16);font-size:26px;color:inherit}
@@ -103,6 +112,8 @@ textarea,.inp{width:100%;border:1px solid var(--line);border-radius:12px;padding
   .pc img{width:14mm;height:14mm;object-fit:cover;border-radius:2mm;float:right}
   .cov h1{font-size:28pt;margin:40mm 0 4mm}.cov table{width:100%;border-collapse:collapse;margin-top:10mm}.cov td,.cov th{border-bottom:.5pt solid #ccc;padding:2mm;text-align:left}
   .foot{font-size:8pt;color:#777;margin-top:6mm}
+  .pray{margin-top:2mm;height:34mm;border:.6pt solid #bbb;border-radius:1.5mm;padding:1mm 2mm;background-image:repeating-linear-gradient(to bottom,transparent 0,transparent 6.6mm,#ccc 6.6mm,#ccc 7mm);background-position:0 6mm;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .pray span{font-size:7.5pt;color:#777;background:#fff;padding-right:2mm}
 }
 </style>
 </head>

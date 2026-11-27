@@ -1,5 +1,5 @@
 // 앱 파일만 기기에 저장해 두고 인터넷 없이도 열리게 합니다. 명부 데이터는 여기서 다루지 않습니다.
-const VER = 'mok-v1.0.1';
+const VER = 'mok-v1.1.0';
 const FILES = ['./', './index.html', './app.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VER).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));

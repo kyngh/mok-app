@@ -67,6 +67,15 @@ function normalize(d) {
   for (const s of d.soons) { s.u ||= 1; s.hids ||= []; }
   return d;
 }
+/* 순에 실리는 가정 = 그 순 소속 성도가 한 명이라도 있는 가정 (순서는 유지) */
+function syncHids() {
+  for (const s of D.soons) {
+    const has = hid => D.people.some(p => p.hid === hid && act(p) && p.soon.includes(s.id));
+    const keep = s.hids.filter(has), add = [...new Set(D.people.filter(p => act(p) && p.soon.includes(s.id)).map(p => p.hid))].filter(h => !keep.includes(h));
+    const next = [...keep, ...add];
+    if (next.join() !== s.hids.join()) { s.hids = next; touch(s); }
+  }
+}
 const blank = () => normalize({ mok: '우리 목', mokja: '', soons: [], households: [], people: [], removed: [] });
 
 /* 두 기기 데이터를 합칩니다: 같은 사람·가정·순은 더 최근에 고친 쪽을 남깁니다. */
@@ -136,8 +145,6 @@ function vHome() {
   const nh = new Set(all.filter(needs).map(p => p.hid)).size, pct = ratio(all);
   const cnt = D.statuses.filter(s => s !== '확인 전').map(s => [s, all.filter(p => p.status === s).length]).filter(x => x[1]);
   const unk = all.filter(p => p.status === '확인 전').length, max = Math.max(1, ...cnt.map(x => x[1]));
-  const m = new Date().getMonth() + 1;
-  const bd = all.filter(p => p.birth && +p.birth.slice(5, 7) === m).sort((a, b) => a.birth.slice(8).localeCompare(b.birth.slice(8)));
   const logs = all.flatMap(p => p.log.map(l => ({ ...l, p }))).sort((a, b) => b.d.localeCompare(a.d)).slice(0, 5);
   const bdays = S.lastBackup ? Math.floor((now() - S.lastBackup) / 864e5) : null;
   const hhs = new Set(all.map(p => p.hid)).size;
@@ -146,12 +153,30 @@ function vHome() {
   ${bdays === null || bdays >= 14 ? `<button class="alert" data-go="#settings" style="background:var(--tint);color:var(--acc)"><span>${bdays === null ? '아직 백업을 만든 적이 없어요' : `마지막 백업이 ${bdays}일 전이에요`}</span><b>백업 ›</b></button>` : ''}
   <div class="sec"><h2>상태별 현황</h2><a href="#status">전체 보기 ›</a></div>
   <div class="bars">${unk ? `<button class="bar" data-go="#status-0" style="color:var(--sub)"><span>확인 전</span><span style="font-size:14px">아직 상태를 안 정함</span><span class="c">${unk}</span></button>` : ''}${cnt.map(([s, c]) => `<button class="bar" data-go="#status-${D.statuses.indexOf(s)}"><span>${esc(s)}</span><span class="tr"><i style="width:${c / max * 100}%"></i></span><span class="c">${c}</span></button>`).join('')}${!unk && !cnt.length ? '<p class="empty">아직 성도가 없어요</p>' : ''}</div>
-  <div class="sec"><h2>${m}월 생일</h2><span class="sub">${bd.length}명</span></div>
-  <div class="mini">${bd.length ? bd.map(p => `<button class="pp" data-p="${p.id}"><span class="rel">${esc(p.birth.slice(5).replace('-', '/'))}</span><span class="nm">${esc(p.name)} <span class="sub">${esc(p.role)}</span></span>${badge(p.status)}</button>`).join('') : '<p class="empty">이번 달 생일인 분이 없어요</p>'}</div>
+  <div class="sec"><h2>생일</h2></div>
+  ${calendar()}
   <div class="sec"><h2>최근 기록</h2></div>
   <div class="mini">${logs.length ? logs.map(l => `<button class="pp" data-p="${l.p.id}"><span class="rel">${esc(l.d.slice(5).replace('-', '/'))}</span><span class="nm">${esc(l.p.name)} <span class="sub">${esc(l.t)}</span></span></button>`).join('') : '<p class="empty">통화·심방 기록을 남기면 여기에 모여요</p>'}</div>
   <div class="sec"><h2>순</h2><a href="#" data-a="addSoon">순 추가</a></div>
   <div class="list">${D.soons.map((s, i) => { const ps = s.hids.flatMap(inH).filter(p => p.soon.includes(s.id)), r = ratio(ps); return `<button class="row" data-go="#soon-${i}"><span class="t">${esc(s.name)}<div class="sub">${esc(s.leader)} · ${s.hids.filter(h => inH(h).length).length}가정 · 확인 ${r}%</div><div class="prog" style="max-width:220px"><i style="width:${r}%"></i></div></span><span class="n">›</span></button>`; }).join('') || '<p class="empty">순을 추가해 주세요</p>'}</div>`;
+}
+let calY = new Date().getFullYear(), calM = new Date().getMonth(), calSel = new Date().getDate();
+function calendar() {
+  const all = people(), first = new Date(calY, calM, 1).getDay(), days = new Date(calY, calM + 1, 0).getDate();
+  const by = {};
+  for (const p of all) { if (!/^\d{4}-\d{2}-\d{2}$/.test(p.birth || '')) continue; if (+p.birth.slice(5, 7) === calM + 1) (by[+p.birth.slice(8)] ||= []).push(p); }
+  const isToday = d => { const t = new Date(); return t.getFullYear() === calY && t.getMonth() === calM && t.getDate() === d; };
+  const cells = [];
+  for (let i = 0; i < first; i++) cells.push('<span></span>');
+  for (let d = 1; d <= days; d++) {
+    const n = (by[d] || []).length;
+    cells.push(`<button class="cd${d === calSel ? ' sel' : ''}${isToday(d) ? ' today' : ''}" data-a="calDay" data-id="${d}" aria-label="${calM + 1}월 ${d}일${n ? ' 생일 ' + n + '명' : ''}"><b>${d}</b><i>${n ? '<em></em>'.repeat(Math.min(n, 3)) : ''}</i>${n ? `<small>${esc(by[d][0].name)}${n > 1 ? ' 외' : ''}</small>` : ''}</button>`);
+  }
+  const list = calSel && by[calSel] ? by[calSel] : [];
+  const total = Object.values(by).reduce((a, x) => a + x.length, 0);
+  return `<div class="cal"><div class="calh"><button class="icon" data-a="calPrev" aria-label="이전 달">‹</button><b>${calY}년 ${calM + 1}월 <span class="sub">생일 ${total}명</span></b><button class="icon" data-a="calNext" aria-label="다음 달">›</button></div>
+  <div class="calg">${['일', '월', '화', '수', '목', '금', '토'].map(w => `<span class="cw">${w}</span>`).join('')}${cells.join('')}</div>
+  ${calSel ? `<div class="calx">${list.length ? `<p class="sub" style="margin:0 0 4px">${calM + 1}월 ${calSel}일 생일</p>` + list.map(p => `<button class="pp" data-p="${p.id}"><span class="rel">${esc(p.birth.slice(0, 4))}</span><span class="nm">${esc(p.name)} <span class="sub">${esc(p.role)} · ${esc(headName(H(p.hid)))} 가정</span></span>${badge(p.status)}</button>`).join('') : `<p class="sub" style="margin:0">${calM + 1}월 ${calSel}일에는 생일인 분이 없어요</p>`}</div>` : ''}</div>`;
 }
 function hhCard(h, soonId) {
   const ps = inH(h.id);
@@ -165,7 +190,7 @@ function vSoon(i) {
   return `<div class="top"><button class="back" data-go="#home" aria-label="뒤로">‹</button><h1>${esc(s.name)}<div class="sub">순장 ${esc(s.leader)}${s.phone ? ' · ' + esc(s.phone) : ''}</div></h1><button class="icon" data-a="editSoon" data-id="${i}" aria-label="순 고치기">✎</button></div>
   <p class="sub" style="margin:0 0 10px">초록 줄이 이 순 소속입니다. 사진 칸을 누르면 가정 사진을 넣을 수 있어요.</p>
   ${hs.map(h => hhCard(h, s.id)).join('') || '<p class="empty">아직 가정이 없어요</p>'}
-  <button class="btn wide" data-a="addH" data-id="${i}">이 순에 가정 추가</button>`;
+  <div class="acts"><button class="btn" data-a="addToSoon" data-id="${i}">이 순에 사람 넣기</button><button class="btn" data-a="addH" data-id="${i}">이 순에 가정 추가</button></div>`;
 }
 function vStatus(sel) {
   const all = people(), cnt = D.statuses.map(s => [s, all.filter(p => p.status === s).length]);
@@ -187,6 +212,7 @@ function vBook() {
   <select class="inp" id="bkSel"><option value="all">목 전체 (표지 + 모든 순 + 변동 내역)</option>${D.soons.map((s, i) => `<option value="${i}">${esc(s.name)}만</option>`).join('')}</select>
   <label class="f"><input type="checkbox" id="bkPhoto"> 가정 사진 넣기</label>
   <label class="f"><input type="checkbox" id="bkMemo" checked> 메모 넣기</label>
+  <label class="f"><input type="checkbox" id="bkPray" checked> 가정마다 기도제목·기타사항 적는 칸 넣기</label>
   <button class="btn pri wide" data-a="print" style="margin-top:14px">책자 만들기 (인쇄 / PDF 저장)</button>
   <p class="note">인쇄 창이 열리면 프린터를 "PDF로 저장"으로 바꾸면 파일로 저장돼요. 휴대폰에서는 공유 → 인쇄로도 됩니다.</p>`;
 }
@@ -205,7 +231,7 @@ function vSettings() {
   <div class="hh"><h2>변동 내역</h2><ul class="log">${D.removed.slice().reverse().map(r => `<li>${r.date ? `<time>${esc(r.date)}</time>` : ''}${esc(r.name)} <span class="sub">· ${esc(r.rel)} · ${esc(r.why)}</span></li>`).join('') || '<li class="sub">없어요</li>'}</ul></div>
   <div class="hh"><h2>보안</h2><div class="acts"><button class="btn" data-a="lockNow">지금 잠그기</button><button class="btn" data-a="changePin">비밀번호 바꾸기</button></div>
   <button class="btn warn wide" data-a="wipe">이 기기 데이터 모두 지우기</button></div>
-  <p class="note">목 관리 v1.0 · 데이터는 이 기기에만 저장됩니다.</p>`;
+  <p class="note">목 관리 v1.1 · 데이터는 이 기기에만 저장됩니다.</p>`;
 }
 
 /* ---------- 시트 (상세·편집) ---------- */
@@ -224,7 +250,24 @@ function person(id) {
   <label class="f" for="nt">메모</label><textarea id="nt" rows="2">${esc(p.note)}</textarea>
   <label class="f" for="lg">통화·심방 기록</label><div class="acts"><input class="inp" id="lg" placeholder="예: 통화, 평안하심"><button class="btn pri" data-a="addLog">기록</button></div>
   <ul class="log">${p.log.slice().reverse().map(l => `<li><time>${esc(l.d)}</time>${esc(l.t)}</li>`).join('') || '<li class="sub">아직 기록이 없어요</li>'}</ul>
-  <div class="acts" style="margin-top:16px"><button class="btn" data-a="editP" data-id="${p.id}">정보 고치기</button><button class="btn" data-a="close">닫기</button></div>`, { type: 'person', id });
+  <div class="acts" style="margin-top:16px"><button class="btn" data-a="editP" data-id="${p.id}">정보 고치기</button><button class="btn" data-a="moveP" data-id="${p.id}">순 옮기기</button></div>
+  <button class="btn wide" data-a="close">닫기</button>`, { type: 'person', id });
+}
+function moveSheet(id) {
+  saveNote(); const p = P(id);
+  openSheet(`<h3>${esc(p.name)} 순 옮기기</h3><p class="sub">옮길 순을 고르세요. 지금: ${esc(p.soon.map(o => D.soons.find(z => z.id === o)?.name).filter(Boolean).join(', ') || '없음')}</p>
+  <div class="list">${D.soons.map(s => `<button class="row" data-a="doMove" data-v="${esc(s.id)}"${p.soon.length === 1 && p.soon[0] === s.id ? ' disabled style="opacity:.5"' : ''}><span class="t">${esc(s.name)}<div class="sub">${esc(s.leader)}</div></span></button>`).join('')}
+  <button class="row" data-a="doMove" data-v=""><span class="t sub">어느 순에도 넣지 않기 (가족으로만)</span></button></div>
+  <button class="btn wide" data-a="back2p" data-id="${p.id}" style="margin-top:12px">취소</button>`, { type: 'person', id });
+}
+function addToSoonSheet(i, qv = '') {
+  const s = D.soons[i];
+  const hits = people().filter(p => !p.soon.includes(s.id) && (!qv || p.name.includes(qv))).slice(0, 40);
+  openSheet(`<h3>${esc(s.name)}에 사람 넣기</h3><p class="sub">목에 있는 분을 이 순에 넣어요. 새로 오신 분은 "이 순에 가정 추가"를 쓰세요.</p>
+  <input class="search" id="addQ" type="search" placeholder="이름으로 찾기" value="${esc(qv)}">
+  <div class="mini">${hits.map(p => `<button class="pp" data-a="pickAdd" data-id="${p.id}"><span class="nm">${esc(p.name)} <span class="sub">${esc(headName(H(p.hid)))} 가정 · ${esc(p.soon.map(o => D.soons.find(z => z.id === o)?.name).filter(Boolean).join(', ') || '순 없음')}</span></span><span class="badge">넣기</span></button>`).join('') || '<p class="empty">찾는 분이 없어요</p>'}</div>
+  <button class="btn wide" data-a="close" style="margin-top:12px">닫기</button>`, { type: 'add', soon: i });
+  const qi = $('#addQ'); qi.oninput = () => { const v = qi.value, pos = qi.selectionStart; addToSoonSheet(i, v); const n = $('#addQ'); n.focus(); n.setSelectionRange(pos, pos); };
 }
 const field = (id, label, v, ph = '', type = 'text') => `<div><label class="f" for="${id}">${label}</label><input class="inp" id="${id}" type="${type}" value="${esc(v)}" placeholder="${esc(ph)}"></div>`;
 function editPerson(id, newHid) {
@@ -245,7 +288,7 @@ function editHouse(id, soonIdx) {
   <label class="f" for="hMemo">가정 메모</label><textarea id="hMemo" rows="2">${esc(h.memo)}</textarea>
   <div class="acts"><button class="btn pri" data-a="saveHouse" data-id="${h.id}" data-s="${soonIdx ?? ''}">저장</button><button class="btn" data-a="close">취소</button></div>
   ${id ? `<div class="acts"><button class="btn" data-a="addMember" data-id="${h.id}">가족 추가</button><button class="btn" data-a="delPhoto" data-id="${h.id}"${h.photo ? '' : ' disabled'}>사진 지우기</button></div>
-  <label class="f">이 가정이 실리는 순</label><div class="chips">${D.soons.map(s => `<label class="chip"><input type="checkbox" name="hSoon" value="${esc(s.id)}"${s.hids.includes(h.id) ? ' checked' : ''}> ${esc(s.name)}</label>`).join('')}</div>` : ''}`, { type: 'editH', id });
+  <p class="note">가정이 어느 순에 실릴지는 가족 각자의 소속 순으로 정해져요. 사람을 눌러 "순 옮기기"를 쓰세요.</p>` : ''}`, { type: 'editH', id });
 }
 function editSoon(i) {
   const s = i === '' ? { name: '', leader: '', phone: '' } : D.soons[i];
@@ -262,12 +305,12 @@ async function askPassword(title, twice) {
 }
 
 /* ---------- 책자 ---------- */
-function buildPrint(sel, photo, memo) {
+function buildPrint(sel, photo, memo, pray) {
   const soons = sel === 'all' ? D.soons : [D.soons[+sel]];
   const card = (h, s) => `<div class="pc">${photo && h.photo ? `<img src="${esc(h.photo)}" alt="">` : ''}<h3>${esc(headName(h))} 가정 <span style="font-weight:400;font-size:8.5pt;color:#666">${h.reg ? '등록 ' + esc(h.reg) : ''}</span></h3><p class="addr">${esc(h.addr)}</p>
   <table><colgroup><col style="width:13mm"><col style="width:18mm"><col style="width:21mm"><col style="width:25mm"><col style="width:15mm"><col style="width:26mm"><col></colgroup><thead><tr><th>관계</th><th>이름</th><th>생년월일</th><th>직분</th><th>신급</th><th>휴대폰</th><th>상태·메모</th></tr></thead>
   <tbody>${inH(h.id).map(p => `<tr class="${p.soon.includes(s.id) ? 'me' : ''}"><td>${esc(p.rel)}</td><td>${esc(p.name)}</td><td>${esc(p.birth)}</td><td>${esc(p.role)}</td><td>${esc(p.sg)}</td><td>${esc(p.phone)}</td><td>${p.status !== '확인 전' ? esc(p.status) : ''}${memo && p.note ? (p.status !== '확인 전' ? ' · ' : '') + esc(p.note) : ''}</td></tr>`).join('')}</tbody></table>
-  ${memo && h.memo ? `<p class="addr" style="margin-top:1mm">${esc(h.memo)}</p>` : ''}</div>`;
+  ${memo && h.memo ? `<p class="addr" style="margin-top:1mm">${esc(h.memo)}</p>` : ''}${pray ? '<div class="pray"><span>기도제목 · 기타사항</span></div>' : ''}</div>`;
   const page = s => { const hs = s.hids.map(H).filter(h => h && inH(h.id).length); const n = hs.reduce((a, h) => a + inH(h.id).length, 0);
     return `<section class="pg"><h2>${esc(s.name)}</h2><div class="meta">${esc(D.mok)} · 순장 ${esc(s.leader)}${s.phone ? ' ' + esc(s.phone) : ''} · ${hs.length}가정 ${n}명 · 출력 ${today()} · 교회 내부용</div>${hs.map(h => card(h, s)).join('')}</section>`; };
   let html = '';
@@ -326,6 +369,14 @@ document.addEventListener('click', async e => {
   const p = sheetCtx?.type === 'person' ? P(sheetCtx.id) : null;
   switch (a) {
     case 'import': $('#fileIn').click(); break;
+    case 'calPrev': calM--; if (calM < 0) { calM = 11; calY--; } calSel = 0; render(); break;
+    case 'calNext': calM++; if (calM > 11) { calM = 0; calY++; } calSel = 0; render(); break;
+    case 'calDay': calSel = calSel === +id ? 0 : +id; render(); break;
+    case 'moveP': moveSheet(id); break;
+    case 'doMove': { const x = P(sheetCtx.id), to = t.dataset.v, from = x.soon.map(o => D.soons.find(z => z.id === o)?.name).filter(Boolean).join(', ') || '없음';
+      x.soon = to ? [to] : []; x.log.push({ d: today(), t: `순 이동: ${from} → ${to ? D.soons.find(z => z.id === to).name : '없음'}` }); touch(x); syncHids(); save(); toast('순을 옮겼어요'); person(x.id); break; }
+    case 'addToSoon': addToSoonSheet(+id); break;
+    case 'pickAdd': { const x = P(id), s = D.soons[sheetCtx.soon]; if (!x.soon.includes(s.id)) { x.soon.push(s.id); x.log.push({ d: today(), t: `순 추가: ${s.name}` }); touch(x); syncHids(); save(); } toast(x.name + ' 님을 ' + s.name + '에 넣었어요'); addToSoonSheet(sheetCtx.soon, $('#addQ')?.value || ''); break; }
     case 'startBlank': D = blank(); save(); render(); break;
     case 'photo': photoFor = id; $('#photoIn').click(); break;
     case 'ok': { const x = P(id); x.last = today(); x.log.push({ d: today(), t: '확인함' }); touch(x); save(); render(); toast(x.name + ' 확인함'); break; }
@@ -339,10 +390,10 @@ document.addEventListener('click', async e => {
       let x = id ? P(id) : null;
       if (!x) { x = { id: uid('p'), hid: t.dataset.h, status: '확인 전', last: '', note: '', log: [], active: true, mark: false }; D.people.push(x); }
       Object.assign(x, { name, rel: $('#eRel').value.trim(), birth: $('#eBirth').value.trim(), phone: $('#ePhone').value.trim(), role: $('#eRole').value.trim(), sg: $('#eSg').value.trim(), soon: [...document.querySelectorAll('input[name=eSoon]:checked')].map(i => i.value) });
-      for (const s of D.soons) if (x.soon.includes(s.id) && !s.hids.includes(x.hid)) { s.hids.push(x.hid); touch(s); }
+      syncHids();
       touch(x); save(); toast('저장했어요'); person(x.id); break;
     }
-    case 'removeP': { const x = P(id), why = $('#eWhy').value; if (!confirmText(`${x.name} 님을 "${why}"(으)로 명단에서 뺄까요?`)) return; x.active = false; touch(x); D.removed.push({ date: today(), soon: x.soon.map(s => D.soons.find(o => o.id === s)?.name).filter(Boolean).join(', '), name: x.name, rel: `${headName(H(x.hid))} 가정 · ${x.rel}`, why }); save(); closeSheet(); toast('변동 내역으로 옮겼어요'); break; }
+    case 'removeP': { const x = P(id), why = $('#eWhy').value; if (!confirmText(`${x.name} 님을 "${why}"(으)로 명단에서 뺄까요?`)) return; x.active = false; touch(x); syncHids(); D.removed.push({ date: today(), soon: x.soon.map(s => D.soons.find(o => o.id === s)?.name).filter(Boolean).join(', '), name: x.name, rel: `${headName(H(x.hid))} 가정 · ${x.rel}`, why }); save(); closeSheet(); toast('변동 내역으로 옮겼어요'); break; }
     case 'editH': editHouse(id); break;
     case 'addH': editHouse('', id); break;
     case 'addMember': editPerson('', id); break;
@@ -355,9 +406,6 @@ document.addEventListener('click', async e => {
         const s = D.soons[+t.dataset.s];
         D.people.push({ id: uid('p'), hid: h.id, rel: $('#nRel').value.trim() || '본인', name: nm, birth: '', role: '', sg: '', phone: $('#nPhone').value.trim(), soon: s ? [s.id] : [], status: '확인 전', last: '', note: '', log: [], active: true, u: now() });
         if (s) { s.hids.push(h.id); touch(s); }
-      } else {
-        const want = [...document.querySelectorAll('input[name=hSoon]:checked')].map(i => i.value);
-        for (const s of D.soons) { const has = s.hids.includes(h.id), w = want.includes(s.id); if (has !== w) { s.hids = w ? [...s.hids, h.id] : s.hids.filter(x => x !== h.id); touch(s); } }
       }
       Object.assign(h, { addr: $('#hAddr').value.trim(), reg: $('#hReg').value.trim(), memo: $('#hMemo').value.trim() }); touch(h); save(); closeSheet(); toast('저장했어요'); break;
     }
@@ -368,7 +416,7 @@ document.addEventListener('click', async e => {
       const s = id === '' ? (D.soons.push({ id: uid('s'), hids: [] }), D.soons.at(-1)) : D.soons[+id];
       Object.assign(s, { name, leader: $('#sLead').value.trim(), phone: $('#sPhone').value.trim() }); touch(s); save(); closeSheet(); break;
     }
-    case 'print': buildPrint($('#bkSel').value, $('#bkPhoto').checked, $('#bkMemo').checked); setTimeout(() => window.print(), 100); break;
+    case 'print': buildPrint($('#bkSel').value, $('#bkPhoto').checked, $('#bkMemo').checked, $('#bkPray').checked); setTimeout(() => window.print(), 100); break;
     case 'backup': {
       const pw = await askPassword('백업 비밀번호 정하기', true); if (!pw) return;
       toast('백업 파일을 만드는 중…');
