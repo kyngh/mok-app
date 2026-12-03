@@ -9,7 +9,7 @@
 
 - **앱 (이 저장소)**: 오프라인 PWA. PC 크롬과 안드로이드 크롬에서 "앱 설치"로 쓴다.
   배포 주소: https://kyngh.github.io/mok-app/ (GitHub Pages, `main` 브랜치 루트)
-- **교적부 책자**: 순별로 가정 카드를 모은 A4 인쇄물. 개인정보가 있으므로 **이 저장소 밖**(`mok-private/` 폴더)에서 만든다. 4장 참고.
+- **교적부 책자**: 순별로 가정 카드를 모은 A4 인쇄물. 개인정보가 있으므로 git이 무시하는 `mok-private/` 폴더(저장소 안에 두되 커밋 안 됨)에서 만든다. 4장 참고.
 
 조직 용어: 교구 > 목 > 순. 순은 가장 작은 모임이고 "OOO 순"의 OOO은 모임순장이다. 한 가정의 가족이 서로 다른 순일 수 있다(예: 남편은 남자순).
 
@@ -75,9 +75,9 @@ git add -A && git status               # 데이터 파일이 없는지 확인!
 git commit -m "..." && git push        # 1~2분 뒤 Pages 반영. 휴대폰은 앱을 껐다 켜면 새 버전
 ```
 
-## 4. 책자 작업 (저장소 밖: `mok-private/`)
+## 4. 책자 작업 (`mok-private/`, git 무시 폴더)
 
-사용자가 따로 받은 `mok-private.zip`을 **이 저장소 바깥**에 풀어 둔다(예: `~/교회/mok-private/`). 안의 `README.md`에 실제 데이터·진행 상황·확인 대기 목록이 있다. 그 폴더에서 작업할 때:
+사용자가 따로 받은 `mok-private.zip`을 저장소 루트에 풀어 `mok-private/` 폴더로 둔다. `.gitignore`에 들어 있어 커밋되지 않는다(작업 전 `git check-ignore mok-private/master.json`으로 확인 가능). 안의 `README.md`에 실제 데이터·진행 상황·확인 대기 목록이 있다. 그 폴더에서 작업할 때:
 
 ```bash
 python3 build.py      # source/(옛 명부 + 2026-10 인물카드 전사) → master.json, changes.json
