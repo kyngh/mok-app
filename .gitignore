@@ -1,3 +1,8 @@
 *.mokb
 *.json
 !package.json
+
+# 개인 데이터·책자 작업 폴더 (절대 올리지 말 것)
+private/
+mok-private/
+*.tsv
